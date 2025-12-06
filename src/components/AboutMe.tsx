@@ -1,17 +1,24 @@
-import {base_url, period_month} from "../utils/constants.ts";
-import {useEffect, useState} from "react";
+import {characters, period_month} from "../utils/constants.ts";
+import {useContext, useEffect, useState} from "react";
+import {useParams} from "react-router";
+import ErrorPage from "./ErrorPage.tsx";
+import {SWContext} from "../utils/context.ts";
+
 
 const AboutMe = () => {
+    const { setHeroName } = useContext(SWContext);
+    const {heroId = 'luke'} = useParams<{ heroId: keyof typeof characters }>();
     const [hero, setHero] = useState(() => {
-        const hero = JSON.parse(localStorage.getItem("hero")!);
+        const hero = JSON.parse(localStorage.getItem(heroId)!);
         if (hero && ((Date.now() - hero.timestamp) < period_month)) {
+            setHeroName(hero.payload.name)
             return hero.payload;
         }
     });
-
+    const [error, setError] = useState<boolean>(false);
     useEffect(() => {
-        if (!hero) {
-            fetch(`${base_url}/v1/peoples/1`)
+        if (!hero && !!characters[heroId]) {
+            fetch(`${characters[heroId].url}`)
                 .then(response => response.json())
                 .then(data => {
                     const info = {
@@ -25,11 +32,13 @@ const AboutMe = () => {
                         eye_color: data.eye_color
                     }
                     setHero(info);
-                    localStorage.setItem("hero", JSON.stringify({
+                    localStorage.setItem(heroId, JSON.stringify({
                         payload: info,
                         timestamp: Date.now()
                     }));
+                    setError(false);
                 })
+                .catch(() => setError(true));
         }
     }, [])
 
@@ -42,6 +51,7 @@ const AboutMe = () => {
                     </p>)}
                 </div>
             }
+            {error || !characters[heroId] && <ErrorPage />}
         </>
     )
 }
